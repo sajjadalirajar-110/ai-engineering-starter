@@ -8,7 +8,6 @@ __pycache__/
 venv/
 ENV/
 env/
-.venv/
 
 # C extensions
 *.so
@@ -67,5 +66,8 @@ venv.ini
 Thumbs.db
 
 # Application logs
-app.log
+*.log
+
+# Local tooling and private configuration
 .kilo/
+.env

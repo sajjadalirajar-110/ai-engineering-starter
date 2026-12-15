@@ -4,6 +4,8 @@ Run with:  python -m pytest tests/ -v
 """
 
 import logging
+import runpy
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import pytest
@@ -131,9 +133,24 @@ def test_get_repository_info_returns_selected_fields(monkeypatch):
 def test_get_repository_info_handles_http_error(monkeypatch):
     """Non-200 responses raise a safe, user-facing API error."""
     monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
-    with patch("src.api_client.requests.get", return_value=Mock(status_code=404)):
-        with pytest.raises(GitHubAPIError, match="HTTP 404"):
-            get_repository_info()
+    with (
+        patch("src.api_client.requests.get", return_value=Mock(status_code=404)),
+        pytest.raises(GitHubAPIError, match="HTTP 404"),
+    ):
+        get_repository_info()
+
+
+def test_get_repository_info_rejects_invalid_repository_setting(monkeypatch):
+    """Malformed repository configuration is rejected before making a request."""
+    monkeypatch.setenv("GITHUB_REPO", "not-a-repository")
+
+    with (
+        patch("src.api_client.requests.get") as get,
+        pytest.raises(GitHubAPIError, match="configured GitHub repository is invalid"),
+    ):
+        get_repository_info()
+
+    get.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -146,9 +163,8 @@ def test_get_repository_info_handles_network_errors(monkeypatch, error):
     with patch(
         "src.api_client.requests.get",
         side_effect=error("sensitive connection detail"),
-    ):
-        with pytest.raises(GitHubAPIError) as raised:
-            get_repository_info()
+    ), pytest.raises(GitHubAPIError) as raised:
+        get_repository_info()
 
     assert "sensitive connection detail" not in str(raised.value)
 
@@ -158,9 +174,22 @@ def test_get_repository_info_handles_invalid_json(monkeypatch):
     monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
     response = Mock(status_code=200)
     response.json.side_effect = ValueError("invalid JSON")
-    with patch("src.api_client.requests.get", return_value=response):
-        with pytest.raises(GitHubAPIError, match="invalid response"):
-            get_repository_info()
+    with (
+        patch("src.api_client.requests.get", return_value=response),
+        pytest.raises(GitHubAPIError, match="invalid response"),
+    ):
+        get_repository_info()
+
+
+def test_get_repository_info_rejects_non_object_json(monkeypatch):
+    """A JSON response with the wrong top-level shape is rejected."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    response = Mock(status_code=200, json=Mock(return_value=[]))
+    with (
+        patch("src.api_client.requests.get", return_value=response),
+        pytest.raises(GitHubAPIError, match="invalid response"),
+    ):
+        get_repository_info()
 
 
 def test_github_menu_option_displays_info_and_keeps_running(monkeypatch, capsys):
@@ -264,3 +293,21 @@ def test_main_returns_nonzero_without_logging_exception_contents(
     assert "RuntimeError" in caplog.text
     assert "sensitive exception detail" not in caplog.text
     assert "unexpected error" in capsys.readouterr().err
+
+
+def test_main_returns_zero_after_successful_run(monkeypatch):
+    """Successful CLI startup runs the app and returns a zero exit status."""
+    monkeypatch.setattr("src.cli.run", Mock())
+
+    assert main() == 0
+
+
+def test_main_entry_point_passes_exit_code_to_system(monkeypatch):
+    """The executable entry point forwards the CLI's exit code to Python."""
+    monkeypatch.setattr("src.cli.main", lambda: 7)
+    entry_point = Path(__file__).parents[1] / "main.py"
+
+    with patch("sys.exit") as exit_process:
+        runpy.run_path(str(entry_point), run_name="__main__")
+
+    exit_process.assert_called_once_with(7)

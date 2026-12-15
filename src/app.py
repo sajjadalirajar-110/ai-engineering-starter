@@ -18,11 +18,10 @@ MENU_OPTIONS = (
 
 
 def show_app_info() -> str:
-    """Return a formatted string with application name and Python version.
+    """Build the application name, version, and Python version summary.
 
     Returns:
-        A multi-line string containing the application name, version,
-        and the running Python version.
+        A formatted, multi-line application information string.
     """
     python_version = get_python_version()
     info = (
@@ -35,10 +34,10 @@ def show_app_info() -> str:
 
 
 def show_welcome() -> str:
-    """Return a welcome message.
+    """Build the application's welcome message.
 
     Returns:
-        A friendly welcome string.
+        A friendly welcome string for the command-line interface.
     """
     message = (
         f"Welcome to {APP_NAME}!\n"
@@ -49,7 +48,11 @@ def show_welcome() -> str:
 
 
 def show_github_repo_info() -> str:
-    """Fetch and format information about the configured GitHub repository."""
+    """Fetch and format the configured GitHub repository summary.
+
+    Returns:
+        A formatted, multi-line repository information string.
+    """
     info = get_repository_info()
     description = info["description"] or "No description provided."
     message = (
@@ -65,7 +68,11 @@ def show_github_repo_info() -> str:
 
 
 def show_menu() -> str:
-    """Return the main menu as a formatted string."""
+    """Build the main menu prompt.
+
+    Returns:
+        The menu options and input prompt as a formatted string.
+    """
     lines = ["\nMain Menu:"]
     for option, description in MENU_OPTIONS:
         lines.append(f"  {option}. {description}")
@@ -73,8 +80,12 @@ def show_menu() -> str:
     return "\n".join(lines)
 
 
-def get_menu_options() -> tuple:
-    """Return the available menu options as a tuple of (key, description)."""
+def get_menu_options() -> tuple[tuple[str, str], ...]:
+    """Return the available menu keys and descriptions.
+
+    Returns:
+        An immutable tuple of option key and description pairs.
+    """
     return MENU_OPTIONS
 
 
@@ -84,6 +95,9 @@ def run() -> None:
     This function handles input and printing directly. It is kept thin
     so the underlying functions (show_app_info, show_welcome) remain
     easy to unit test.
+
+    Returns:
+        None.
     """
     print(f"Welcome to {APP_NAME}")
     print(f"Python version: {get_python_version()}")

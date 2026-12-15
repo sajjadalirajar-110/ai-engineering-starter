@@ -8,7 +8,11 @@ LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
 
 
 def get_log_level() -> int:
-    """Return the configured logging level, defaulting safely to INFO."""
+    """Read and resolve the configured logging level.
+
+    Returns:
+        The logging level constant, defaulting to ``logging.INFO``.
+    """
     level_name = os.environ.get("APP_LOG_LEVEL", "INFO").strip().upper()
     level = logging.getLevelName(level_name)
     return level if isinstance(level, int) else logging.INFO
@@ -16,6 +20,12 @@ def get_log_level() -> int:
 
 def setup_logger(name: str = "ai_engineering_starter") -> logging.Logger:
     """Configure and return a logger that writes to console and file.
+
+    Args:
+        name: Name of the logger to configure.
+
+    Returns:
+        A logger with console and, when available, file handlers.
 
     APP_LOG_LEVEL controls both handlers. Invalid values fall back to INFO.
     """

@@ -12,8 +12,11 @@ class GitHubAPIError(Exception):
     """A safe, user-facing error raised when the GitHub request fails."""
 
 
-def get_repository_info() -> dict:
+def get_repository_info() -> dict[str, object]:
     """Fetch and return a small summary of the configured GitHub repository.
+
+    Returns:
+        A mapping of repository field names to the values returned by GitHub.
 
     Raises:
         GitHubAPIError: If the request fails or GitHub returns unusable data.

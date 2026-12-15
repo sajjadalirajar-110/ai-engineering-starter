@@ -18,7 +18,8 @@ logging, and automated tests with pytest.
 * Organized into sensible modules (config, logger, app, cli)
 * Graceful handling of invalid menu input and interrupts
 * Environment-based configuration and configurable logging
-* Automated tests with pytest
+* Automated tests with pytest and coverage reporting
+* Ruff linting for consistent, maintainable Python code
 
 ## Project Structure
 
@@ -26,7 +27,8 @@ logging, and automated tests with pytest.
 day01-starter/
 ├── .gitignore          # Git ignore rules (.venv, __pycache__, etc.)
 ├── .env.example        # Documented safe environment variable examples
-├── requirements.txt    # Python dependencies (requests, pytest)
+├── requirements.txt    # Runtime and development dependencies
+├── pyproject.toml      # Ruff configuration
 ├── README.md           # This file
 ├── main.py             # Application entry point
 └── src/
@@ -134,22 +136,26 @@ status `1`; `main.py` passes that status to the operating system. Exception
 contents are not printed or logged. GitHub API errors are handled within the
 menu so that an unsuccessful request does not stop the application.
 
-## Running the Tests
+## Linting and Test Coverage
 
 From the project folder, with the virtual environment activated:
 
-   ```bash
-   python -m pytest tests/ -v
-   ```
+```bash
+python -m ruff check .
+python -m pytest --cov=src --cov=main tests/ -v
+```
 
-Tests mock the HTTP request and never call GitHub. Alternatively:
-
-   ```bash
-   pytest -v
-   ```
+Ruff performs static checks for common Python errors and style issues; its
+configuration, including the Python 3.12 target, is in `pyproject.toml`.
+Type hints document expected types for readers and type-checking tools, but
+Python does not enforce them at runtime. Runtime validation is separate: the
+application explicitly checks configuration and API responses where needed.
+Pytest runs behavioral tests, while pytest-cov measures which executable lines
+those tests exercise; coverage is a signal for finding gaps, not proof of
+correctness. Tests mock the HTTP request and never call GitHub.
 
 ## Git
 
 The repository is configured with `.gitignore`. The virtual environment
-(`.venv`), bytecode caches (`__pycache__`, `*.pyc`), and generated logs
-are excluded from version control.
+(`.venv`), local `.kilo/` tooling, `.env`, bytecode caches (`__pycache__`,
+`*.pyc`), and generated `*.log` files are excluded from version control.

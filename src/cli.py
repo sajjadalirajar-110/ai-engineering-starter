@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
         argv: Command-line arguments (unused, accepted for compatibility).
 
     Returns:
-        Process exit code (0 on success).
+        Process exit code: ``0`` on success or ``1`` on unexpected failure.
     """
     try:
         logger.info("Starting application in %s environment", get_app_env())
