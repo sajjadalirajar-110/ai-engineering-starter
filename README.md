@@ -154,6 +154,14 @@ Pytest runs behavioral tests, while pytest-cov measures which executable lines
 those tests exercise; coverage is a signal for finding gaps, not proof of
 correctness. Tests mock the HTTP request and never call GitHub.
 
+## Continuous Integration
+
+GitHub Actions runs on pushes to `main` and pull requests targeting `main`.
+The workflow sets up Python 3.12, installs `requirements.txt`, runs Ruff
+(`python -m ruff check .`), and runs the pytest suite with coverage
+(`python -m pytest --cov=src --cov=main tests/ -v`). Tests do not require a
+`.env` file or CI secrets.
+
 ## Git
 
 The repository is configured with `.gitignore`. The virtual environment

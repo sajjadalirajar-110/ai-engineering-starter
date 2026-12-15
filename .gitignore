@@ -41,6 +41,7 @@ htmlcov/
 .nox/
 .coverage
 .coverage.*
+.ruff_cache/
 .cache
 nosetests.xml
 coverage.xml
