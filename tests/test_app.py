@@ -4,10 +4,21 @@ Run with:  python -m pytest tests/ -v
 """
 
 import logging
+from unittest.mock import Mock, patch
 
+import pytest
+import requests
+
+from src.api_client import GitHubAPIError, get_repository_info
 from src.app import get_menu_options, run, show_app_info, show_welcome
 from src.cli import main
-from src.config import APP_NAME, get_app_env, get_python_version
+from src.config import (
+    APP_NAME,
+    get_api_timeout_seconds,
+    get_app_env,
+    get_github_repo,
+    get_python_version,
+)
 from src.logger import get_log_level, setup_logger
 
 
@@ -44,8 +55,9 @@ def test_get_menu_options_contains_exit():
 
 
 def test_menu_option_count():
-    """The menu must offer exactly three options."""
-    assert len(get_menu_options()) == 3
+    """The menu must offer all four application options."""
+    assert len(get_menu_options()) == 4
+    assert "GitHub repository" in dict(get_menu_options())["4"]
 
 
 def test_invalid_menu_input_is_reported_and_menu_continues(monkeypatch, capsys):
@@ -56,7 +68,142 @@ def test_invalid_menu_input_is_reported_and_menu_continues(monkeypatch, capsys):
     run()
 
     output = capsys.readouterr().out
-    assert "Invalid option. Please choose 1, 2, or 3." in output
+    assert "Invalid option. Please choose 1, 2, 3, or 4." in output
+    assert "Exiting. Goodbye!" in output
+
+
+def test_github_repo_defaults_and_uses_environment_variable(monkeypatch):
+    """GITHUB_REPO has a safe default and can be overridden."""
+    monkeypatch.delenv("GITHUB_REPO", raising=False)
+    assert get_github_repo() == "sajjadalirajar-110/ai-engineering-starter"
+
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    assert get_github_repo() == "octocat/Hello-World"
+
+
+def test_api_timeout_defaults_and_rejects_invalid_values(monkeypatch):
+    """API_TIMEOUT_SECONDS is positive and falls back safely."""
+    monkeypatch.delenv("API_TIMEOUT_SECONDS", raising=False)
+    assert get_api_timeout_seconds() == 10
+
+    monkeypatch.setenv("API_TIMEOUT_SECONDS", "invalid")
+    assert get_api_timeout_seconds() == 10
+    monkeypatch.setenv("API_TIMEOUT_SECONDS", "0")
+    assert get_api_timeout_seconds() == 10
+    monkeypatch.setenv("API_TIMEOUT_SECONDS", "25")
+    assert get_api_timeout_seconds() == 25
+
+
+def test_get_repository_info_returns_selected_fields(monkeypatch):
+    """Successful responses are reduced to the documented repository fields."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    monkeypatch.setenv("API_TIMEOUT_SECONDS", "4")
+    response = Mock(
+        status_code=200,
+        json=Mock(
+            return_value={
+                "name": "Hello-World",
+                "description": "A test repository",
+                "default_branch": "main",
+                "stargazers_count": 123,
+                "open_issues_count": 7,
+                "html_url": "https://github.com/octocat/Hello-World",
+                "private": False,
+            }
+        ),
+    )
+    with patch("src.api_client.requests.get", return_value=response) as get:
+        info = get_repository_info()
+
+    assert info == {
+        "name": "Hello-World",
+        "description": "A test repository",
+        "default_branch": "main",
+        "stars": 123,
+        "open_issues": 7,
+        "html_url": "https://github.com/octocat/Hello-World",
+    }
+    get.assert_called_once_with(
+        "https://api.github.com/repos/octocat/Hello-World", timeout=4
+    )
+
+
+def test_get_repository_info_handles_http_error(monkeypatch):
+    """Non-200 responses raise a safe, user-facing API error."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    with patch("src.api_client.requests.get", return_value=Mock(status_code=404)):
+        with pytest.raises(GitHubAPIError, match="HTTP 404"):
+            get_repository_info()
+
+
+@pytest.mark.parametrize(
+    "error",
+    [requests.Timeout, requests.ConnectionError],
+)
+def test_get_repository_info_handles_network_errors(monkeypatch, error):
+    """Timeouts and connection failures are translated without leaking details."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    with patch(
+        "src.api_client.requests.get",
+        side_effect=error("sensitive connection detail"),
+    ):
+        with pytest.raises(GitHubAPIError) as raised:
+            get_repository_info()
+
+    assert "sensitive connection detail" not in str(raised.value)
+
+
+def test_get_repository_info_handles_invalid_json(monkeypatch):
+    """Invalid JSON is reported as an API response error."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    response = Mock(status_code=200)
+    response.json.side_effect = ValueError("invalid JSON")
+    with patch("src.api_client.requests.get", return_value=response):
+        with pytest.raises(GitHubAPIError, match="invalid response"):
+            get_repository_info()
+
+
+def test_github_menu_option_displays_info_and_keeps_running(monkeypatch, capsys):
+    """The new menu option displays fetched data and returns to the menu."""
+    monkeypatch.setenv("GITHUB_REPO", "octocat/Hello-World")
+    response = Mock(
+        status_code=200,
+        json=Mock(
+            return_value={
+                "name": "Hello-World",
+                "description": "A test repository",
+                "default_branch": "main",
+                "stargazers_count": 123,
+                "open_issues_count": 7,
+                "html_url": "https://github.com/octocat/Hello-World",
+            }
+        ),
+    )
+    choices = iter(("4", "3"))
+    monkeypatch.setattr("builtins.input", lambda: next(choices))
+    with patch("src.api_client.requests.get", return_value=response):
+        run()
+
+    output = capsys.readouterr().out
+    assert "Repository:    Hello-World" in output
+    assert "Stars:         123" in output
+    assert "Exiting. Goodbye!" in output
+    assert output.count("Main Menu:") == 2
+
+
+def test_github_menu_option_reports_api_error_and_keeps_running(monkeypatch, capsys):
+    """API failures are friendly and do not terminate the menu."""
+    choices = iter(("4", "3"))
+    monkeypatch.setattr("builtins.input", lambda: next(choices))
+    with patch(
+        "src.api_client.requests.get",
+        side_effect=requests.Timeout,
+    ):
+        run()
+
+    output = capsys.readouterr().out
+    assert "Could not fetch GitHub repository information" in output
+    assert "timed out" in output
     assert "Exiting. Goodbye!" in output
 
 

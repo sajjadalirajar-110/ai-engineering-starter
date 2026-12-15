@@ -12,6 +12,9 @@ logging, and automated tests with pytest.
   1. Show application information
   2. Show a welcome message
   3. Exit
+  4. Fetch and display GitHub repository information
+* Retrieves public repository details from the GitHub REST API with a
+  configurable timeout
 * Organized into sensible modules (config, logger, app, cli)
 * Graceful handling of invalid menu input and interrupts
 * Environment-based configuration and configurable logging
@@ -23,13 +26,14 @@ logging, and automated tests with pytest.
 day01-starter/
 ├── .gitignore          # Git ignore rules (.venv, __pycache__, etc.)
 ├── .env.example        # Documented safe environment variable examples
-├── requirements.txt    # Python dependencies (pytest)
+├── requirements.txt    # Python dependencies (requests, pytest)
 ├── README.md           # This file
 ├── main.py             # Application entry point
 └── src/
     ├── __init__.py     # Package marker
     ├── config.py       # Application constants and environment settings
     ├── logger.py       # Environment-based logging configuration
+    ├── api_client.py   # GitHub REST API client and API error handling
     ├── app.py          # Core application logic
     └── cli.py          # Command-line interface and menu loop
 └── tests/
@@ -80,7 +84,8 @@ Or run the module directly:
    python -m src.cli
    ```
 
-Follow the on-screen menu prompts. Type `3` to exit.
+Follow the on-screen menu prompts. Choose `4` to fetch repository details
+(requires an internet connection), or type `3` to exit.
 
 ## Environment Variables
 
@@ -93,19 +98,32 @@ by Git; do not commit it or put real secrets in `.env.example`.
 | --- | --- | --- |
 | `APP_ENV` | `development` | Application environment name, such as `development`, `testing`, or `production`. |
 | `APP_LOG_LEVEL` | `INFO` | Standard logging level: `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL`. An invalid value falls back to `INFO`. |
+| `GITHUB_REPO` | `sajjadalirajar-110/ai-engineering-starter` | Public GitHub repository in `owner/repository` format. |
+| `API_TIMEOUT_SECONDS` | `10` | Positive integer timeout for the GitHub API request. Invalid or non-positive values use the default. |
 
 PowerShell example:
 
 ```powershell
 $env:APP_ENV = "development"
 $env:APP_LOG_LEVEL = "DEBUG"
+$env:GITHUB_REPO = "sajjadalirajar-110/ai-engineering-starter"
+$env:API_TIMEOUT_SECONDS = "10"
 python main.py
 ```
 
-`src.config.get_app_env()` reads `APP_ENV`. `src.logger.get_log_level()` reads
-`APP_LOG_LEVEL`, and `setup_logger()` applies it to the console and file
-handlers. The CLI logs the configured environment at startup; configuration
-values are not secrets and no secret values are logged.
+`src.config` reads `APP_ENV`, `GITHUB_REPO`, and `API_TIMEOUT_SECONDS`.
+`src.logger.get_log_level()` reads `APP_LOG_LEVEL`, and `setup_logger()`
+applies it to the console and file handlers. The app reads these variables
+directly from the process environment; `.env.example` documents values but is
+not automatically loaded. No token or other secret is needed for this
+public-repository request.
+
+The menu calls the display function in `src.app`, which asks
+`src.api_client` to request `https://api.github.com/repos/{owner}/{repository}`
+using the configured timeout. The client maps GitHub's JSON response to a
+small set of repository fields. Timeouts, connection failures, non-200
+responses, and invalid JSON become safe API errors; the menu displays a
+friendly message and continues.
 
 ## Error Handling
 
@@ -113,7 +131,8 @@ Invalid menu choices display a helpful message and return to the menu.
 End-of-file and Ctrl+C exit cleanly. Unexpected application failures are
 handled by `src.cli.main()`, which logs a safe error summary and returns exit
 status `1`; `main.py` passes that status to the operating system. Exception
-contents are not printed or logged.
+contents are not printed or logged. GitHub API errors are handled within the
+menu so that an unsuccessful request does not stop the application.
 
 ## Running the Tests
 
@@ -123,13 +142,11 @@ From the project folder, with the virtual environment activated:
    python -m pytest tests/ -v
    ```
 
-Or:
+Tests mock the HTTP request and never call GitHub. Alternatively:
 
    ```bash
    pytest -v
    ```
-
-All tests should pass.
 
 ## Git
 

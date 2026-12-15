@@ -5,6 +5,7 @@ message, menu rendering) separated from user input/output so it can be
 tested in isolation with pytest.
 """
 
+from src.api_client import GitHubAPIError, get_repository_info
 from src.config import APP_NAME, APP_VERSION, get_python_version
 from src.logger import logger
 
@@ -12,6 +13,7 @@ MENU_OPTIONS = (
     ("1", "Show application information"),
     ("2", "Show a welcome message"),
     ("3", "Exit"),
+    ("4", "Show GitHub repository information"),
 )
 
 
@@ -43,6 +45,22 @@ def show_welcome() -> str:
         "This is a beginner-friendly Python CLI starter project.\n"
     )
     logger.info("Displayed welcome message")
+    return message
+
+
+def show_github_repo_info() -> str:
+    """Fetch and format information about the configured GitHub repository."""
+    info = get_repository_info()
+    description = info["description"] or "No description provided."
+    message = (
+        f"Repository:    {info['name']}\n"
+        f"Description:   {description}\n"
+        f"Default branch: {info['default_branch']}\n"
+        f"Stars:         {info['stars']}\n"
+        f"Open issues:   {info['open_issues']}\n"
+        f"URL:           {info['html_url']}\n"
+    )
+    logger.info("Displayed GitHub repository information")
     return message
 
 
@@ -87,5 +105,14 @@ def run() -> None:
             print("Exiting. Goodbye!")
             logger.info("Application exited via menu option 3")
             break
+        elif choice == "4":
+            try:
+                print(show_github_repo_info())
+            except GitHubAPIError as exc:
+                print(f"Could not fetch GitHub repository information: {exc}")
+                logger.warning(
+                    "GitHub repository information could not be displayed (%s)",
+                    type(exc).__name__,
+                )
         else:
-            print("Invalid option. Please choose 1, 2, or 3.")
+            print("Invalid option. Please choose 1, 2, 3, or 4.")

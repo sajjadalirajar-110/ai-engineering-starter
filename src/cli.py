@@ -1,8 +1,9 @@
 """Command-line interface entry point for AI Engineering Starter.
 
 Parses user input, dispatches to the application logic in src.app,
-and handles top-level errors. main() is the application entry point
-invoked by main.py.
+and handles top-level errors. API failures are reported by the menu so
+the application can continue running. main() is the application entry
+point invoked by main.py.
 """
 
 import sys
