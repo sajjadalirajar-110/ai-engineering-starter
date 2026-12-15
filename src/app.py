@@ -80,17 +80,9 @@ def run() -> None:
             break
 
         if choice == "1":
-            try:
-                print(show_app_info())
-            except Exception as exc:  # noqa: BLE001 - surface unexpected errors to user
-                logger.exception("Error showing application info: %s", exc)
-                print(f"Error: {exc}")
+            print(show_app_info())
         elif choice == "2":
-            try:
-                print(show_welcome())
-            except Exception as exc:  # noqa: BLE001 - surface unexpected errors to user
-                logger.exception("Error showing welcome message: %s", exc)
-                print(f"Error: {exc}")
+            print(show_welcome())
         elif choice == "3":
             print("Exiting. Goodbye!")
             logger.info("Application exited via menu option 3")

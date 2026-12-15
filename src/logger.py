@@ -5,14 +5,19 @@ import os
 
 LOG_FILE = "app.log"
 LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
-LOG_LEVEL = logging.DEBUG
+
+
+def get_log_level() -> int:
+    """Return the configured logging level, defaulting safely to INFO."""
+    level_name = os.environ.get("APP_LOG_LEVEL", "INFO").strip().upper()
+    level = logging.getLevelName(level_name)
+    return level if isinstance(level, int) else logging.INFO
 
 
 def setup_logger(name: str = "ai_engineering_starter") -> logging.Logger:
     """Configure and return a logger that writes to console and file.
 
-    The console handler shows INFO and above so normal usage stays
-    readable. The file handler captures DEBUG and above for troubleshooting.
+    APP_LOG_LEVEL controls both handlers. Invalid values fall back to INFO.
     """
     logger = logging.getLogger(name)
 
@@ -20,23 +25,24 @@ def setup_logger(name: str = "ai_engineering_starter") -> logging.Logger:
     if logger.handlers:
         return logger
 
-    logger.setLevel(LOG_LEVEL)
+    log_level = get_log_level()
+    logger.setLevel(log_level)
 
     formatter = logging.Formatter(LOG_FORMAT)
 
     console_handler = logging.StreamHandler()
-    console_handler.setLevel(logging.INFO)
+    console_handler.setLevel(log_level)
     console_handler.setFormatter(formatter)
     logger.addHandler(console_handler)
 
     try:
         file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
-        file_handler.setLevel(logging.DEBUG)
+        file_handler.setLevel(log_level)
         file_handler.setFormatter(formatter)
         logger.addHandler(file_handler)
-    except OSError as exc:
+    except OSError:
         # If the log file cannot be created, keep logging to console only.
-        logger.error("Could not open log file %s: %s", LOG_FILE, exc)
+        logger.error("Could not open the application log file")
 
     return logger
 

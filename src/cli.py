@@ -8,6 +8,7 @@ invoked by main.py.
 import sys
 
 from src.app import run
+from src.config import get_app_env
 from src.logger import logger
 
 
@@ -21,10 +22,17 @@ def main(argv: list[str] | None = None) -> int:
         Process exit code (0 on success).
     """
     try:
+        logger.info("Starting application in %s environment", get_app_env())
         run()
     except Exception as exc:  # noqa: BLE001 - last-resort safety net
-        logger.exception("Unhandled error: %s", exc)
-        print(f"An unexpected error occurred: {exc}")
+        logger.error(
+            "Application failed with an unexpected error (%s)",
+            type(exc).__name__,
+        )
+        print(
+            "An unexpected error occurred. The application is shutting down.",
+            file=sys.stderr,
+        )
         return 1
     return 0
 

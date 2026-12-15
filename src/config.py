@@ -1,9 +1,15 @@
 """Application configuration and constants."""
 
+import os
 import sys
 
 APP_NAME = "AI Engineering Starter"
 APP_VERSION = "1.0.0"
+
+
+def get_app_env() -> str:
+    """Return the configured application environment."""
+    return os.environ.get("APP_ENV", "development").strip() or "development"
 
 
 def get_python_version() -> str:
